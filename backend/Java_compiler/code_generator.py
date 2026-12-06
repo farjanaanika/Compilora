@@ -1,14 +1,27 @@
 
 class CodeGenerator:
 
-    def generate(self, ast, output_file="GeneratedProgram.java"):
+    def __init__(self):
+        self.variable_types = {}
+        self.uses_input = False
 
-        java_code = [
-            "public class GeneratedProgram {"
-        ]
+    def generate(self, ast, output_file="GeneratedProgram.java"):
+        self.variable_types = {}
+        self.uses_input = self.check_input(ast)
+
+        java_code = []
+
+        if self.uses_input:
+            java_code.append("import java.util.Scanner;")
+
+        java_code.append("public class GeneratedProgram {")
+
+        if self.uses_input:
+            java_code.append(
+                "    static Scanner scanner = new Scanner(System.in);"
+            )
 
         for function in ast.children:
-
             function_name = function.value["name"]
             return_type = function.value["return_type"]
 
@@ -22,9 +35,8 @@ class CodeGenerator:
                 for child in function.children:
                     if child.type == "Parameter":
                         name = child.children[0].value
-                        parameters.append(
-                            f"{child.value} {name}"
-                        )
+                        self.variable_types[name] = child.value
+                        parameters.append(f"{child.value} {name}")
 
                 java_code.append(
                     f"    public static {return_type} "
@@ -34,9 +46,7 @@ class CodeGenerator:
             for child in function.children:
                 if child.type == "Block":
                     self.generate_block(
-                        child,
-                        java_code,
-                        function_name
+                        child, java_code, function_name
                     )
 
             java_code.append("    }")
@@ -48,20 +58,66 @@ class CodeGenerator:
 
         return output_file
 
+    def check_input(self, node):
+        if node.type == "FunctionCall" and node.value == "input":
+            return True
+
+        for child in node.children:
+            if self.check_input(child):
+                return True
+
+        return False
+
+    def input_expression(self, data_type):
+        methods = {
+            "int": "nextInt()",
+            "float": "nextFloat()",
+            "double": "nextDouble()",
+            "long": "nextLong()",
+            "short": "nextShort()",
+            "byte": "nextByte()",
+            "boolean": "nextBoolean()",
+            "String": "next()",
+            "char": "next().charAt(0)"
+        }
+
+        method = methods.get(data_type)
+
+        if method is None:
+            raise ValueError(
+                f"Unsupported input type: {data_type}"
+            )
+
+        return f"scanner.{method}"
+
+    def generate_typed_expression(self, expression, data_type):
+        if (
+            expression.type == "FunctionCall"
+            and expression.value == "input"
+        ):
+            return self.input_expression(data_type)
+
+        value = self.generate_expression(expression)
+
+        if data_type == "float":
+            return f"(float) ({value})"
+
+        return value
+
     def generate_block(self, block, java_code, function_name):
-
         for statement in block.children:
-
             kind = statement.type
 
             if kind == "VariableDeclaration":
-
                 data_type = statement.value
                 name = statement.children[0].value
 
+                self.variable_types[name] = data_type
+
                 if len(statement.children) > 1:
-                    value = self.generate_expression(
-                        statement.children[1]
+                    value = self.generate_typed_expression(
+                        statement.children[1],
+                        data_type
                     )
 
                     java_code.append(
@@ -73,17 +129,12 @@ class CodeGenerator:
                     )
 
             elif kind == "ExpressionStatement":
-
                 expression = self.generate_expression(
                     statement.children[0]
                 )
-
-                java_code.append(
-                    f"        {expression};"
-                )
+                java_code.append(f"        {expression};")
 
             elif kind == "Return":
-
                 if statement.children:
                     value = self.generate_expression(
                         statement.children[0]
@@ -100,8 +151,13 @@ class CodeGenerator:
                 else:
                     java_code.append("        return;")
 
-            elif kind == "If":
+            elif kind == "Break":
+                java_code.append("        break;")
 
+            elif kind == "Continue":
+                java_code.append("        continue;")
+
+            elif kind == "If":
                 condition = self.generate_expression(
                     statement.children[0]
                 )
@@ -119,7 +175,6 @@ class CodeGenerator:
                 java_code.append("        }")
 
                 if len(statement.children) > 2:
-
                     java_code.append("        else {")
 
                     self.generate_block(
@@ -131,7 +186,6 @@ class CodeGenerator:
                     java_code.append("        }")
 
             elif kind == "While":
-
                 condition = self.generate_expression(
                     statement.children[0]
                 )
@@ -165,23 +219,31 @@ class CodeGenerator:
                     f"        }} while ({condition});"
                 )
 
-
             elif kind == "For":
-
                 initializer = statement.children[0]
 
                 if initializer.type == "VariableDeclaration":
                     name = initializer.children[0].value
                     data_type = initializer.value
 
-                    initial_value = self.generate_expression(
-                        initializer.children[1]
-                    )
+                    self.variable_types[name] = data_type
 
-                    initializer_code = (
-                        f"{data_type} {name} = {initial_value}"
-                    )
+                    if len(initializer.children) > 1:
+                        initial_value = self.generate_typed_expression(
+                            initializer.children[1],
+                            data_type
+                        )
 
+                        initializer_code = (
+                            f"{data_type} {name} = {initial_value}"
+                        )
+                    else:
+                        initializer_code = f"{data_type} {name}"
+
+                elif initializer.type == "ExpressionStatement":
+                    initializer_code = self.generate_expression(
+                        initializer.children[0]
+                    )
                 else:
                     initializer_code = self.generate_expression(
                         initializer
@@ -207,10 +269,18 @@ class CodeGenerator:
                 )
 
                 java_code.append("        }")
+            elif kind == "Block":
+                java_code.append("        {")
 
+                self.generate_block(
+                    statement,
+                    java_code,
+                    function_name
+                )
+
+                java_code.append("        }")
 
     def generate_expression(self, expression):
-
         if expression.type == "Literal":
             return str(expression.value)
 
@@ -218,6 +288,8 @@ class CodeGenerator:
             return expression.value
 
         if expression.type == "FunctionCall":
+            if expression.value == "input":
+                return "scanner.nextInt()"
 
             arguments = [
                 self.generate_expression(argument)
@@ -229,22 +301,39 @@ class CodeGenerator:
             )
 
         if expression.type == "BinaryOperation":
+            left_node = expression.children[0]
+            right_node = expression.children[1]
 
-            left = self.generate_expression(
-                expression.children[0]
-            )
+            left = self.generate_expression(left_node)
+            right = self.generate_expression(right_node)
 
-            right = self.generate_expression(
-                expression.children[1]
-            )
+            if expression.value == "=":
+                if (
+                    right_node.type == "FunctionCall"
+                    and right_node.value == "input"
+                ):
+                    data_type = self.variable_types.get(left, "int")
+                    return (
+                        f"{left} = "
+                        f"{self.input_expression(data_type)}"
+                    )
 
-            return f"{left} {expression.value} {right}"
+                data_type = self.variable_types.get(left)
+
+                if data_type == "float":
+                    return f"{left} = (float) ({right})"
+
+                return f"{left} = {right}"
+
+            return f"({left} {expression.value} {right})"
 
         if expression.type == "UnaryOperation":
-
             name = self.generate_expression(
                 expression.children[0]
             )
+
+            if expression.value == "!":
+                return f"!({name})"
 
             return f"{name}{expression.value}"
 
