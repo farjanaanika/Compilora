@@ -103,6 +103,8 @@ class Parser:
         }
 
 
+
+
     def parse_function_or_declaration(self):
         data_type = self.advance().value
         name = self.advance()
@@ -132,7 +134,6 @@ class Parser:
             self.expect("{")
 
             body = self.parse_block()
-
             self.expect("}")
 
             return {
@@ -143,18 +144,37 @@ class Parser:
                 "body": body
             }
 
-        value = None
+        declarations = []
 
-        if self.match("="):
-            value = self.parse_expression()
+        while True:
+            value = None
+
+            if self.match("="):
+                value = self.parse_expression()
+
+            declarations.append({
+                "type": "Declaration",
+                "data_type": data_type,
+                "name": name.value,
+                "value": value
+            })
+
+            if not self.match(","):
+                break
+
+            name = self.advance()
+
+            if not name or name.type != "IDENTIFIER":
+                raise ParserError("Expected variable name after ','")
 
         self.expect(";")
 
+        if len(declarations) == 1:
+            return declarations[0]
+
         return {
-            "type": "Declaration",
-            "data_type": data_type,
-            "name": name.value,
-            "value": value
+            "type": "DeclarationList",
+            "declarations": declarations
         }
 
     def parse_block(self):

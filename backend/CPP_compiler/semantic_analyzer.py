@@ -4,11 +4,31 @@ class SemanticError(Exception):
 
 
 class SemanticAnalyzer:
+
     def __init__(self):
+        self.loop_depth = 0
         self.scopes = [{}]
+        self.functions = {}
 
     def analyze(self, ast):
+        self.loop_depth = 0
         self.scopes = [{}]
+        self.functions = {}
+
+        # Register functions first
+        for statement in ast["body"]:
+            if statement["type"] == "Function":
+                name = statement["name"]
+
+                if name in self.functions:
+                    raise SemanticError(
+                        f"Function '{name}' is already declared."
+                    )
+
+                self.functions[name] = {
+                    "return_type": statement["return_type"],
+                    "parameters": statement["parameters"]
+                }
 
         for statement in ast["body"]:
             if statement["type"] == "Function":
@@ -18,6 +38,12 @@ class SemanticAnalyzer:
 
     def analyze_function(self, function):
         self.scopes.append({})
+
+        for parameter in function["parameters"]:
+            self.declare_variable(
+                parameter["name"],
+                parameter["data_type"]
+            )
 
         for statement in function["body"]:
             self.analyze_statement(statement)
@@ -43,41 +69,177 @@ class SemanticAnalyzer:
             f"Variable '{name}' is not declared."
         )
 
-    def analyze_expression(self, expression):
+    def get_expression_type(self, expression):
+
         if expression is None:
-            return
+            return "void"
 
         if isinstance(expression, dict):
+
+            if expression.get("type") == "Endl":
+                return "void"
+
+            if expression.get("type") == "BinaryExpression":
+                left_type = self.get_expression_type(
+                    expression["left"]
+                )
+                right_type = self.get_expression_type(
+                    expression["right"]
+                )
+
+                operator = expression["operator"]
+
+                if operator in ("+", "-", "*", "/", "%"):
+                    numeric = {"int", "float", "double"}
+
+                    if left_type not in numeric or right_type not in numeric:
+                        raise SemanticError(
+                            f"Operator '{operator}' requires numeric operands."
+                        )
+
+                    if operator == "%" and (
+                        left_type != "int" or right_type != "int"
+                    ):
+                        raise SemanticError(
+                            "Operator '%' requires integer operands."
+                        )
+
+                    if "double" in (left_type, right_type):
+                        return "double"
+
+                    if "float" in (left_type, right_type):
+                        return "float"
+
+                    return "int"
+
+                if operator in (
+                    "==", "!=", "<", ">", "<=", ">=",
+                    "&&", "||"
+                ):
+                    return "bool"
+
+            if expression.get("type") == "FunctionCall":
+                return self.analyze_function_call(expression)
+
+            return "unknown"
+
+        if not isinstance(expression, str):
+            return "unknown"
+
+        if expression.startswith('"') and expression.endswith('"'):
+            return "string"
+
+        if expression.startswith("'") and expression.endswith("'"):
+            return "char"
+
+        if expression in ("true", "false"):
+            return "bool"
+
+        if expression.isdigit():
+            return "int"
+
+        try:
+            float(expression)
+            return "double" if "." in expression else "int"
+        except ValueError:
+            return self.find_variable(expression)
+
+    def check_type(self, expected, actual, context):
+        if expected == actual:
             return
-        if isinstance(expression, dict):
+
+        # Allow safe numeric widening
+        numeric = {"int", "float", "double"}
+        allowed = {
+            "int": {"int"},
+            "float": {"int", "float"},
+            "double": {"int", "float", "double"}
+        }
+
+        if expected in numeric and actual in allowed[expected]:
             return
 
-        if isinstance(expression, str):
-            if expression.startswith('"') or expression.startswith("'"):
-                return
+        raise SemanticError(
+            f"Type mismatch in {context}: "
+            f"expected '{expected}', but got '{actual}'."
+        )
 
-            if expression.isdigit():
-                return
+    def analyze_function_call(self, expression):
+        name = expression["name"]
 
-            if expression in ("true", "false"):
-                return
+        if name not in self.functions:
+            raise SemanticError(
+                f"Function '{name}' is not declared."
+            )
 
-            self.find_variable(expression)
+        function = self.functions[name]
+        parameters = function["parameters"]
+        arguments = expression["arguments"]
+
+        if len(arguments) != len(parameters):
+            raise SemanticError(
+                f"Function '{name}' expects {len(parameters)} arguments, "
+                f"but got {len(arguments)}."
+            )
+
+        for argument, parameter in zip(arguments, parameters):
+            actual = self.get_expression_type(argument)
+
+            self.check_type(
+                parameter["data_type"],
+                actual,
+                f"argument of function '{name}'"
+            )
+
+        return function["return_type"]
+
+    def analyze_expression(self, expression):
+        self.get_expression_type(expression)
 
     def analyze_statement(self, statement):
         statement_type = statement["type"]
 
+
         if statement_type == "Declaration":
-            self.analyze_expression(statement["value"])
+            actual = self.get_expression_type(statement["value"])
+
+            if statement["value"] is not None:
+                self.check_type(
+                    statement["data_type"],
+                    actual,
+                    f"initialization of variable '{statement['name']}'"
+                )
 
             self.declare_variable(
                 statement["name"],
                 statement["data_type"]
             )
 
+        elif statement_type == "DeclarationList":
+            for declaration in statement["declarations"]:
+                self.analyze_statement(declaration)
+
+                if declaration["value"] is not None:
+                    self.check_type(
+                        statement["data_type"],
+                        actual,
+                        f"initialization of variable '{declaration['name']}'"
+                    )
+
+                self.declare_variable(
+                    declaration["name"],
+                    statement["data_type"]
+                )
+
         elif statement_type == "Assignment":
-            self.find_variable(statement["name"])
-            self.analyze_expression(statement["value"])
+            expected = self.find_variable(statement["name"])
+            actual = self.get_expression_type(statement["value"])
+
+            self.check_type(
+                expected,
+                actual,
+                f"assignment to variable '{statement['name']}'"
+            )
 
         elif statement_type == "Output":
             for value in statement["values"]:
@@ -86,66 +248,82 @@ class SemanticAnalyzer:
         elif statement_type == "Input":
             for name in statement["variables"]:
                 self.find_variable(name)
-    
-        elif statement["type"] == "Increment":
-            self.find_variable(statement["name"])
 
-        elif statement_type == "Break":
-            pass
+        elif statement_type == "Increment":
+            data_type = self.find_variable(statement["name"])
 
-        elif statement_type == "Continue":
-            pass
+            if data_type not in ("int", "float", "double"):
+                raise SemanticError(
+                    f"Cannot increment variable '{statement['name']}' "
+                    f"of type '{data_type}'."
+                )
 
+        elif statement_type in ("Break", "Continue"):
+            if self.loop_depth == 0:
+                raise SemanticError(
+                    f"'{statement_type.lower()}' statement used outside a loop."
+                    )
 
         elif statement_type == "Return":
             self.analyze_expression(statement["value"])
+
+        elif statement_type == "FunctionCall":
+            self.analyze_function_call(statement)
 
         elif statement_type == "If":
             self.analyze_expression(statement["condition"])
 
             self.scopes.append({})
-
             for item in statement["body"]:
                 self.analyze_statement(item)
-
             self.scopes.pop()
 
             self.scopes.append({})
-
             for item in statement["else_body"]:
                 self.analyze_statement(item)
-
             self.scopes.pop()
 
-        elif statement_type == "While":
+        elif statement_type in ("While", "DoWhile"):
             self.analyze_expression(statement["condition"])
 
             self.scopes.append({})
+            self.loop_depth += 1
 
-            for item in statement["body"]:
-                self.analyze_statement(item)
-
-            self.scopes.pop()
+            try:
+                for item in statement["body"]:
+                    self.analyze_statement(item)
+            finally:
+                self.loop_depth -= 1
+                self.scopes.pop()
 
         elif statement_type == "For":
             self.scopes.append({})
 
-            self.analyze_statement(statement["initializer"])
-            self.analyze_expression(statement["condition"])
+            try:
+                self.analyze_statement(statement["initializer"])
+                self.analyze_expression(statement["condition"])
 
-            update = statement["update"]
-            self.find_variable(update["name"])
+                update = statement["update"]
+                data_type = self.find_variable(update["name"])
 
-            for item in statement["body"]:
-                self.analyze_statement(item)
+                if data_type not in ("int", "float", "double"):
+                    raise SemanticError(
+                        f"Invalid loop update for variable '{update['name']}'."
+                    )
 
-            self.scopes.pop()
+                if update["value"] is not None:
+                    self.check_type(
+                        data_type,
+                        self.get_expression_type(update["value"]),
+                        "for-loop update"
+                    )
 
-        elif statement_type == "FunctionCall":
-            if statement["name"] not in self.functions:
-                raise SemanticError(
-                    f"Function '{statement['name']}' is not declared."
-                )
+                self.loop_depth += 1
 
-            for argument in statement["arguments"]:
-                self.analyze_expression(argument)
+                try:
+                    for item in statement["body"]:
+                        self.analyze_statement(item)
+                finally:
+                    self.loop_depth -= 1
+            finally:
+                self.scopes.pop()

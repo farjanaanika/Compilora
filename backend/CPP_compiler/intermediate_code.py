@@ -8,6 +8,7 @@ class IntermediateCodeGenerator:
         self.instructions = []
         self.temp_count = 0
         self.label_count = 0
+        self.loop_stack = []
 
     def new_temp(self):
         self.temp_count += 1
@@ -21,6 +22,7 @@ class IntermediateCodeGenerator:
         self.instructions = []
         self.temp_count = 0
         self.label_count = 0
+        self.loop_stack = []
 
         for statement in ast["body"]:
             if statement["type"] == "Function":
@@ -43,21 +45,16 @@ class IntermediateCodeGenerator:
 
         self.instructions.append("END FUNCTION")
 
-
     def generate_expression(self, expression):
         if isinstance(expression, dict):
-
             if expression.get("type") == "Endl":
                 return "NEWLINE"
 
             if expression.get("type") == "FunctionCall":
-                arguments = []
-
-                for argument in expression["arguments"]:
-                    arguments.append(
-                        self.generate_expression(argument)
-                    )
-
+                arguments = [
+                    self.generate_expression(argument)
+                    for argument in expression["arguments"]
+                ]
                 return (
                     f"CALL {expression['name']} "
                     f"({', '.join(arguments)})"
@@ -67,15 +64,19 @@ class IntermediateCodeGenerator:
                 left = self.generate_expression(expression["left"])
                 operator = expression["operator"]
                 right = self.generate_expression(expression["right"])
-
                 return f"{left} {operator} {right}"
 
         return str(expression)
 
+
     def generate_statement(self, statement):
         kind = statement["type"]
 
-        if kind == "Declaration":
+        if kind == "DeclarationList":
+            for declaration in statement["declarations"]:
+                self.generate_statement(declaration)
+
+        elif kind == "Declaration":
             value = statement["value"]
 
             if value is None:
@@ -85,7 +86,6 @@ class IntermediateCodeGenerator:
                 )
             else:
                 value = self.generate_expression(value)
-
                 self.instructions.append(
                     f"DECLARE {statement['data_type']} "
                     f"{statement['name']} = {value}"
@@ -102,24 +102,33 @@ class IntermediateCodeGenerator:
             operator = statement["operator"]
 
             if operator == "++":
-                self.instructions.append(
-                    f"{name} = {name} + 1"
-                )
+                self.instructions.append(f"{name} = {name} + 1")
             elif operator == "--":
-                self.instructions.append(
-                    f"{name} = {name} - 1"
-                )
+                self.instructions.append(f"{name} = {name} - 1")
+
         elif kind == "Break":
-            self.instructions.append("BREAK")
+            if not self.loop_stack:
+                raise IntermediateCodeError(
+                    "BREAK used outside a loop"
+                )
+            self.instructions.append(
+                f"GOTO {self.loop_stack[-1]['end']}"
+            )
 
         elif kind == "Continue":
-            self.instructions.append("CONTINUE")
+            if not self.loop_stack:
+                raise IntermediateCodeError(
+                    "CONTINUE used outside a loop"
+                )
+            self.instructions.append(
+                f"GOTO {self.loop_stack[-1]['continue']}"
+            )
+
         elif kind == "FunctionCall":
             arguments = [
                 self.generate_expression(argument)
                 for argument in statement["arguments"]
             ]
-
             self.instructions.append(
                 f"CALL {statement['name']} ({', '.join(arguments)})"
             )
@@ -142,8 +151,10 @@ class IntermediateCodeGenerator:
 
         elif kind == "While":
             self.generate_while(statement)
+
         elif kind == "DoWhile":
             self.generate_do_while(statement)
+
         elif kind == "For":
             self.generate_for(statement)
 
@@ -151,7 +162,6 @@ class IntermediateCodeGenerator:
             raise IntermediateCodeError(
                 f"Unsupported statement: {kind}"
             )
-
 
     def generate_if(self, statement):
         else_label = self.new_label()
@@ -169,24 +179,16 @@ class IntermediateCodeGenerator:
             self.generate_statement(item)
 
         if statement["else_body"]:
-            self.instructions.append(
-                f"GOTO {end_label}"
-            )
-
-            self.instructions.append(
-                f"LABEL {else_label}"
-            )
+            self.instructions.append(f"GOTO {end_label}")
+            self.instructions.append(f"LABEL {else_label}")
 
             for item in statement["else_body"]:
                 self.generate_statement(item)
 
-            self.instructions.append(
-                f"LABEL {end_label}"
-            )
+            self.instructions.append(f"LABEL {end_label}")
         else:
-            self.instructions.append(
-                f"LABEL {else_label}"
-            )
+            self.instructions.append(f"LABEL {else_label}")
+
     def generate_while(self, statement):
         start_label = self.new_label()
         end_label = self.new_label()
@@ -201,20 +203,39 @@ class IntermediateCodeGenerator:
             f"IF_FALSE {condition} GOTO {end_label}"
         )
 
+        self.loop_stack.append({
+            "start": start_label,
+            "continue": start_label,
+            "end": end_label
+        })
+
         for item in statement["body"]:
             self.generate_statement(item)
+
+        self.loop_stack.pop()
 
         self.instructions.append(f"GOTO {start_label}")
         self.instructions.append(f"LABEL {end_label}")
 
     def generate_do_while(self, statement):
         start_label = self.new_label()
+        condition_label = self.new_label()
         end_label = self.new_label()
 
         self.instructions.append(f"LABEL {start_label}")
 
+        self.loop_stack.append({
+            "start": start_label,
+            "continue": condition_label,
+            "end": end_label
+        })
+
         for item in statement["body"]:
             self.generate_statement(item)
+
+        self.loop_stack.pop()
+
+        self.instructions.append(f"LABEL {condition_label}")
 
         condition = self.generate_expression(
             statement["condition"]
@@ -231,6 +252,7 @@ class IntermediateCodeGenerator:
         self.generate_statement(statement["initializer"])
 
         start_label = self.new_label()
+        update_label = self.new_label()
         end_label = self.new_label()
 
         self.instructions.append(f"LABEL {start_label}")
@@ -243,8 +265,18 @@ class IntermediateCodeGenerator:
             f"IF_FALSE {condition} GOTO {end_label}"
         )
 
+        self.loop_stack.append({
+            "start": start_label,
+            "continue": update_label,
+            "end": end_label
+        })
+
         for item in statement["body"]:
             self.generate_statement(item)
+
+        self.loop_stack.pop()
+
+        self.instructions.append(f"LABEL {update_label}")
 
         update = statement["update"]
 
@@ -260,13 +292,11 @@ class IntermediateCodeGenerator:
             update_value = self.generate_expression(
                 update["value"]
             )
-
             update_instruction = (
                 f"{update['name']} {update['operator']} "
                 f"{update_value}"
             )
 
         self.instructions.append(update_instruction)
-
         self.instructions.append(f"GOTO {start_label}")
         self.instructions.append(f"LABEL {end_label}")
