@@ -22,6 +22,12 @@ from CPP_compiler.semantic_analyzer import SemanticAnalyzer as CPPSemanticAnalyz
 from CPP_compiler.intermediate_code import IntermediateCodeGenerator as CPPIntermediateCodeGenerator
 from CPP_compiler.code_optimizer import CodeOptimizer as CPPCodeOptimizer
 from CPP_compiler.code_generator import CodeGenerator as CPPCodeGenerator
+from Java_compiler.lexer import Lexer as JavaLexer
+from Java_compiler.parser import Parser as JavaParser
+from Java_compiler.semantic_analyzer import SemanticAnalyzer as JavaSemanticAnalyzer
+from Java_compiler.intermediate_code import IntermediateCodeGenerator as JavaIntermediateCodeGenerator
+from Java_compiler.code_optimizer import CodeOptimizer as JavaCodeOptimizer
+from Java_compiler.code_generator import CodeGenerator as JavaCodeGenerator
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_DIR / "frontend"
 
@@ -77,6 +83,31 @@ def run_cpp_compiler_phases(source_code):
         "intermediate_code": intermediate_code,
         "optimized_code": optimized_code,
         "target_code": target_code
+    }
+
+def run_java_compiler_phases(source_code, output_file):
+
+    tokens = JavaLexer(source_code).tokenize()
+
+    ast = JavaParser(tokens).parse()
+
+    JavaSemanticAnalyzer().analyze(ast)
+
+    intermediate_code = JavaIntermediateCodeGenerator().generate(ast)
+
+    optimized_code = JavaCodeOptimizer().optimize(intermediate_code)
+
+    JavaCodeGenerator().generate(
+        ast,
+        output_file=str(output_file)
+    )
+
+    return {
+        "tokens": tokens,
+        "ast": ast,
+        "intermediate_code": intermediate_code,
+        "optimized_code": optimized_code,
+        "target_code": output_file.read_text(encoding="utf-8")
     }
 
 def create_process_record(process, workdir):
@@ -180,20 +211,26 @@ class CompilerHandler(SimpleHTTPRequestHandler):
                 run_cmd = [str(executable)]
 
             else:
-                source = directory / "Main.java"
+               generated_source = directory / "GeneratedProgram.java"
 
-                source.write_text(code, encoding="utf-8")
+               run_java_compiler_phases(
+                code,
+                generated_source
+            )
 
-                compile_cmd = ["javac", str(source)]
+               compile_cmd = [
+                "javac",
+                str(generated_source)
+            ]
 
-                run_cmd = [
-                    "java",
-                    "-cp",
-                    str(directory),
-                    "Main"
-                ]
+               run_cmd = [
+                "java",
+                "-cp",
+                str(directory),
+                "GeneratedProgram"
+            ]
 
-            compiled = subprocess.run(
+               compiled = subprocess.run(
                 compile_cmd,
                 cwd=directory,
                 capture_output=True,
