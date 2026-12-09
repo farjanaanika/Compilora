@@ -121,6 +121,30 @@ class SemanticAnalyzer:
             if expression.get("type") == "FunctionCall":
                 return self.analyze_function_call(expression)
 
+            if expression.get("type") == "ArrayAccess":
+                array_type = self.find_variable(
+                    expression["name"]
+                )
+
+                index_type = self.get_expression_type(
+                    expression["index"]
+                )
+
+                if index_type != "int":
+                    raise SemanticError(
+                        "Array index must be an integer."
+                    )
+
+                if (
+                    not isinstance(array_type, dict)
+                    or not array_type.get("is_array")
+                ):
+                    raise SemanticError(
+                        f"Variable '{expression['name']}' is not an array."
+                    )
+
+                return array_type["data_type"]
+
             return "unknown"
 
         if not isinstance(expression, str):
@@ -215,21 +239,102 @@ class SemanticAnalyzer:
                 statement["data_type"]
             )
 
+
+ 
         elif statement_type == "DeclarationList":
             for declaration in statement["declarations"]:
                 self.analyze_statement(declaration)
 
-                if declaration["value"] is not None:
-                    self.check_type(
-                        statement["data_type"],
-                        actual,
-                        f"initialization of variable '{declaration['name']}'"
+        elif statement_type == "ArrayDeclaration":
+            size = statement["size"]
+            values = statement["values"]
+
+            if size is not None:
+                size_type = self.get_expression_type(size)
+
+                if size_type != "int":
+                    raise SemanticError(
+                        "Array size must be an integer."
                     )
 
-                self.declare_variable(
-                    declaration["name"],
-                    statement["data_type"]
+                try:
+                    array_size = int(size)
+                except (ValueError, TypeError):
+                    raise SemanticError(
+                        "Array size must be a constant integer."
+                    )
+
+                if array_size <= 0:
+                    raise SemanticError(
+                        "Array size must be greater than zero."
+                    )
+            else:
+                array_size = len(values)
+
+            if values is not None and len(values) > array_size:
+                raise SemanticError(
+                    f"Too many initial values for array "
+                    f"'{statement['name']}'."
                 )
+
+            for value in values or []:
+                actual = self.get_expression_type(value)
+
+                self.check_type(
+                    statement["data_type"],
+                    actual,
+                    f"initialization of array '{statement['name']}'"
+                )
+
+            self.declare_variable(
+                statement["name"],
+                {
+                    "is_array": True,
+                    "data_type": statement["data_type"],
+                    "size": array_size
+                }
+            )
+
+        
+        elif statement_type == "ArrayAssignment":
+            array_type = self.find_variable(statement["name"])
+
+            if (
+                not isinstance(array_type, dict)
+                or not array_type.get("is_array")
+            ):
+                raise SemanticError(
+                    f"Variable '{statement['name']}' is not an array."
+                )
+
+            index_type = self.get_expression_type(
+                statement["index"]
+            )
+
+            if index_type != "int":
+                raise SemanticError(
+                    "Array index must be an integer."
+                )
+
+            value_type = self.get_expression_type(
+                statement["value"]
+            )
+
+            self.check_type(
+                array_type["data_type"],
+                value_type,
+                f"assignment to array '{statement['name']}'"
+            )
+
+            try:
+                index = int(statement["index"])
+                if index < 0 or index >= array_type["size"]:
+                    raise SemanticError(
+                        f"Array index out of bounds for '{statement['name']}'."
+                    )
+            except (ValueError, TypeError):
+                pass
+
 
         elif statement_type == "Assignment":
             expected = self.find_variable(statement["name"])

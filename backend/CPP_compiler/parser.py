@@ -105,6 +105,7 @@ class Parser:
 
 
 
+
     def parse_function_or_declaration(self):
         data_type = self.advance().value
         name = self.advance()
@@ -112,6 +113,7 @@ class Parser:
         if not name or name.type != "IDENTIFIER":
             raise ParserError("Expected identifier")
 
+        # Function declaration
         if self.match("("):
             parameters = []
 
@@ -147,17 +149,56 @@ class Parser:
         declarations = []
 
         while True:
-            value = None
+            # Array declaration
+            if self.match("["):
+                size = None
 
-            if self.match("="):
-                value = self.parse_expression()
+                if self.value() != "]":
+                    size = self.parse_expression()
 
-            declarations.append({
-                "type": "Declaration",
-                "data_type": data_type,
-                "name": name.value,
-                "value": value
-            })
+                self.expect("]")
+
+                values = None
+
+                if self.match("="):
+                    self.expect("{")
+                    values = []
+
+                    if self.value() != "}":
+                        while True:
+                            values.append(self.parse_expression())
+
+                            if not self.match(","):
+                                break
+
+                    self.expect("}")
+
+                if size is None and not values:
+                    raise ParserError(
+                        "Array size is required when no initializer is provided"
+                    )
+
+                declarations.append({
+                    "type": "ArrayDeclaration",
+                    "data_type": data_type,
+                    "name": name.value,
+                    "size": size,
+                    "values": values
+                })
+
+            # Normal variable declaration
+            else:
+                value = None
+
+                if self.match("="):
+                    value = self.parse_expression()
+
+                declarations.append({
+                    "type": "Declaration",
+                    "data_type": data_type,
+                    "name": name.value,
+                    "value": value
+                })
 
             if not self.match(","):
                 break
@@ -229,8 +270,26 @@ class Parser:
 
         token = self.current()
 
+
         if token and token.type == "IDENTIFIER":
             name = self.advance().value
+
+            # Array assignment: numbers[index] = value;
+            if self.match("["):
+                index = self.parse_expression()
+                self.expect("]")
+                self.expect("=")
+
+                value = self.parse_expression()
+                self.expect(";")
+
+                return {
+                    "type": "ArrayAssignment",
+                    "name": name,
+                    "index": index,
+                    "value": value
+                }
+
 
             if self.value() in ("++", "--"):
                 operator = self.advance().value
@@ -269,9 +328,6 @@ class Parser:
                 "name": name,
                 "value": value
             }
-        raise ParserError(
-            f"Invalid statement near '{self.value()}'"
-        )
 
     def parse_cout(self):
         output = []
@@ -423,6 +479,7 @@ class Parser:
         if left.type in ("NUMBER", "STRING", "CHARACTER"):
             left_value = self.advance().value
 
+
         elif left.type == "IDENTIFIER":
             name = self.advance().value
 
@@ -442,6 +499,17 @@ class Parser:
                     "name": name,
                     "arguments": arguments
                 }
+
+            elif self.match("["):
+                index = self.parse_expression()
+                self.expect("]")
+
+                left_value = {
+                    "type": "ArrayAccess",
+                    "name": name,
+                    "index": index
+                }
+
             else:
                 left_value = name
 

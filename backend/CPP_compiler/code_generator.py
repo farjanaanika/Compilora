@@ -138,6 +138,49 @@ class CodeGenerator:
                 output.append("}")
                 function_open = False
 
+
+            elif instruction.startswith("DECLARE_ARRAY "):
+
+                parts = instruction.split()
+
+                if len(parts) != 4:
+                    raise CodeGeneratorError(
+                        f"Invalid array declaration: {instruction}"
+                    )
+
+                _, variable_type, variable_name, array_size = parts
+
+                if variable_name not in declarations:
+                    declarations.add(variable_name)
+
+                    function_start = max(
+                        i for i, line in enumerate(output)
+                        if line.endswith(" {")
+                    )
+
+                    output.insert(
+                        function_start + 1,
+                        "    " * indent
+                        + f"{variable_type} {variable_name}[{array_size}];"
+                    )
+
+
+            elif instruction.startswith("ARRAY_STORE "):
+
+                array_instruction = instruction[len("ARRAY_STORE "):]
+
+                if " = " not in array_instruction:
+                    raise CodeGeneratorError(
+                        f"Invalid array store: {instruction}"
+                    )
+
+                left, value = array_instruction.split(" = ", 1)
+
+                output.append(
+                    "    " * indent
+                    + f"{left.replace(' ', '')} = {value};"
+                )
+
             elif instruction.startswith("DECLARE "):
 
                 declaration = instruction[8:]

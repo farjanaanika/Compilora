@@ -50,6 +50,15 @@ class IntermediateCodeGenerator:
             if expression.get("type") == "Endl":
                 return "NEWLINE"
 
+            if expression.get("type") == "ArrayAccess":
+                name = expression["name"]
+                index = self.generate_expression(
+                    expression["index"]
+                )
+
+                return f"{name}[{index}]"
+
+
             if expression.get("type") == "FunctionCall":
                 arguments = [
                     self.generate_expression(argument)
@@ -59,6 +68,7 @@ class IntermediateCodeGenerator:
                     f"CALL {expression['name']} "
                     f"({', '.join(arguments)})"
                 )
+
 
             if expression.get("type") == "BinaryExpression":
                 left = self.generate_expression(expression["left"])
@@ -76,6 +86,28 @@ class IntermediateCodeGenerator:
             for declaration in statement["declarations"]:
                 self.generate_statement(declaration)
 
+        elif kind == "ArrayDeclaration":
+            name = statement["name"]
+            data_type = statement["data_type"]
+            size = statement["size"]
+            values = statement["values"]
+
+            if size is None:
+                size = len(values)
+
+            size = self.generate_expression(size)
+
+            self.instructions.append(
+                f"DECLARE_ARRAY {data_type} {name} {size}"
+            )
+
+            if values is not None:
+                for index, value in enumerate(values):
+                    result = self.generate_expression(value)
+
+                    self.instructions.append(
+                        f"ARRAY_STORE {name} [{index}] = {result}"
+                    )
         elif kind == "Declaration":
             value = statement["value"]
 
@@ -86,10 +118,19 @@ class IntermediateCodeGenerator:
                 )
             else:
                 value = self.generate_expression(value)
+
                 self.instructions.append(
                     f"DECLARE {statement['data_type']} "
                     f"{statement['name']} = {value}"
                 )
+
+        elif kind == "ArrayAssignment":
+            index = self.generate_expression(statement["index"])
+            value = self.generate_expression(statement["value"])
+
+            self.instructions.append(
+                f"{statement['name']}[{index}] = {value}"
+            )
 
         elif kind == "Assignment":
             value = self.generate_expression(statement["value"])
