@@ -26,7 +26,6 @@ class SemanticAnalyzer:
         if ast.type != "Program":
             raise SemanticError("Invalid program.")
 
-        # Register all functions first.
         for function in ast.children:
             if function.type != "Function":
                 continue
@@ -49,7 +48,6 @@ class SemanticAnalyzer:
                 "parameters": parameters
             }
 
-        # Analyze function bodies.
         for function in ast.children:
             if function.type == "Function":
                 self.analyze_function(function)
@@ -101,7 +99,6 @@ class SemanticAnalyzer:
             return True
 
         if self.is_numeric(target) and self.is_numeric(source):
-
             if self.NUMERIC_TYPES[source] <= self.NUMERIC_TYPES[target]:
                 return True
 
@@ -110,11 +107,9 @@ class SemanticAnalyzer:
                 and source == "double"
                 and expression is not None
                 and expression.type == "Literal"
+                and "." in str(expression.value)
             ):
-                value = str(expression.value)
-
-                if "." in value:
-                    return True
+                return True
 
         return False
 
@@ -141,12 +136,48 @@ class SemanticAnalyzer:
             return "int"
 
         if expression.type == "Identifier":
-            return self.find_variable(expression.value)
+            name = expression.value
+
+            if name.endswith(".length"):
+                array_name = name[:-7]
+                array_type = self.find_variable(array_name)
+
+                if not array_type.endswith("[]"):
+                    raise SemanticError(
+                        f"'{array_name}' is not an array."
+                    )
+
+                return "int"
+
+            return self.find_variable(name)
+
+        if expression.type == "ArrayAccess":
+            array_type = self.analyze_expression(
+                expression.children[0]
+            )
+
+            index_type = self.analyze_expression(
+                expression.children[1]
+            )
+
+            if not array_type.endswith("[]"):
+                raise SemanticError(
+                    "Array access requires an array variable."
+                )
+
+            if not self.is_numeric(index_type):
+                raise SemanticError(
+                    "Array index must be numeric."
+                )
+
+            return array_type[:-2]
+
+        if expression.type == "ArrayInitializer":
+            return None
 
         if expression.type == "FunctionCall":
             name = expression.value
 
-            # Java built-in output methods.
             if name in (
                 "System.out.println",
                 "System.out.print"
@@ -156,11 +187,9 @@ class SemanticAnalyzer:
 
                 return "void"
 
-            # Built-in input function.
             if name == "input":
                 return None
 
-            # User-defined function.
             if name not in self.functions:
                 raise SemanticError(
                     f"Function '{name}' is not declared."
@@ -184,9 +213,7 @@ class SemanticAnalyzer:
                     expected_type, actual_type, argument
                 ):
                     raise SemanticError(
-                        f"Invalid argument type in function '{name}'. "
-                        f"Expected '{expected_type}', "
-                        f"got '{actual_type}'."
+                        f"Invalid argument type in function '{name}'."
                     )
 
             return function["return_type"]
@@ -201,16 +228,13 @@ class SemanticAnalyzer:
                     raise SemanticError(
                         "Logical NOT requires a boolean operand."
                     )
-
                 return "boolean"
 
             if expression.value in ("++", "--"):
                 if not self.is_numeric(operand):
                     raise SemanticError(
-                        "Increment and decrement require "
-                        "a numeric variable."
+                        "Increment and decrement require numeric operands."
                     )
-
                 return operand
 
             return operand
@@ -224,15 +248,16 @@ class SemanticAnalyzer:
             right = self.analyze_expression(right_node)
 
             if operator == "=":
-                if left_node.type != "Identifier":
+                if left_node.type not in (
+                    "Identifier", "ArrayAccess"
+                ):
                     raise SemanticError(
-                        "Assignment target must be a variable."
+                        "Assignment target must be a variable or array element."
                     )
 
                 if not self.compatible(left, right, right_node):
                     raise SemanticError(
-                        f"Type mismatch: cannot assign "
-                        f"'{right}' to '{left}'."
+                        f"Type mismatch: cannot assign '{right}' to '{left}'."
                     )
 
                 return left
@@ -240,10 +265,8 @@ class SemanticAnalyzer:
             if operator in ("&&", "||"):
                 if left != "boolean" or right != "boolean":
                     raise SemanticError(
-                        f"Operator '{operator}' requires "
-                        "boolean operands."
+                        f"Operator '{operator}' requires boolean operands."
                     )
-
                 return "boolean"
 
             if operator in ("==", "!="):
@@ -261,19 +284,20 @@ class SemanticAnalyzer:
                 )
 
             if operator in ("<", ">", "<=", ">="):
-                if not (
+                if (
                     self.is_numeric(left)
                     and self.is_numeric(right)
                 ):
-                    raise SemanticError(
-                        f"Operator '{operator}' requires "
-                        "numeric operands."
-                    )
+                    return "boolean"
 
-                return "boolean"
+                raise SemanticError(
+                    f"Operator '{operator}' requires numeric operands."
+                )
 
             if operator in ("+", "-", "*", "/", "%"):
-                if operator == "+" and left == right == "String":
+                if operator == "+" and (
+                    left == "String" or right == "String"
+                ):
                     return "String"
 
                 if self.is_numeric(left) and self.is_numeric(right):
@@ -294,19 +318,41 @@ class SemanticAnalyzer:
 
         if kind == "VariableDeclaration":
             name = statement.children[0].value
-            self.declare_variable(name, statement.value)
+            declared_type = statement.value
+
+            self.declare_variable(name, declared_type)
 
             if len(statement.children) > 1:
                 expression = statement.children[1]
-                actual_type = self.analyze_expression(expression)
 
-                if not self.compatible(
-                    statement.value, actual_type, expression
-                ):
-                    raise SemanticError(
-                        f"Type mismatch: cannot initialize "
-                        f"'{statement.value}' with '{actual_type}'."
-                    )
+                if expression.type == "ArrayInitializer":
+                    if not declared_type.endswith("[]"):
+                        raise SemanticError(
+                            "Array initializer requires an array variable."
+                        )
+
+                    element_type = declared_type[:-2]
+
+                    for element in expression.children:
+                        actual_type = self.analyze_expression(element)
+
+                        if not self.compatible(
+                            element_type, actual_type, element
+                        ):
+                            raise SemanticError(
+                                "Invalid array element type."
+                            )
+
+                else:
+                    actual_type = self.analyze_expression(expression)
+
+                    if not self.compatible(
+                        declared_type, actual_type, expression
+                    ):
+                        raise SemanticError(
+                            f"Type mismatch: cannot initialize "
+                            f"'{declared_type}' with '{actual_type}'."
+                        )
 
         elif kind == "Return":
             if statement.children:
@@ -319,9 +365,7 @@ class SemanticAnalyzer:
                     expression
                 ):
                     raise SemanticError(
-                        f"Return type mismatch: expected "
-                        f"'{self.current_return_type}', "
-                        f"got '{actual_type}'."
+                        "Return type mismatch."
                     )
 
             elif self.current_return_type != "void":

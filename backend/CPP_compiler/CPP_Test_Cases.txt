@@ -1,0 +1,469 @@
+Files we tested:for CPP
+
+1. #include <iostream>
+using namespace std;
+
+int main() {
+    int numbers[3] = {10, 20, 30};
+
+    for (int i = 0; i < 3; i++) {
+        cout << numbers[i] << endl;
+   }
+
+    return 0;
+}
+
+
+2. #include <iostream>
+using namespace std;
+
+int main() {
+    int a, b;
+
+    cout << "Enter two numbers: ";
+    cin >> a >> b;
+
+    cout << "Sum = " << a + b << endl;
+
+    return 0;
+}
+
+3.  #include <iostream>
+using namespace std;
+
+int main() {
+    int age;
+
+    cout << "Enter your age: ";
+    cin >> age;
+
+    if (age >= 18) {
+        cout << "You are an adult." << endl;
+    } else {
+        cout << "You are a minor." << endl;
+    }
+
+    return 0;
+}
+
+4. #include <iostream>
+using namespace std;
+
+int main() {
+    int sum = 0;
+
+    for (int i = 1; i <= 5; i++) {
+        sum = sum + i;
+    }
+
+    cout << "Sum = " << sum << endl;
+
+    return 0;
+}
+
+5. #include <iostream>
+using namespace std;
+
+int main() {
+    int i = 1;
+
+    while (i <= 5) {
+        cout << i << endl;
+        i = i + 1;
+    }
+
+    return 0;
+}
+
+6. #include <iostream>
+using namespace std;
+
+int main() {
+    int i = 1;
+
+    do {
+        cout << i << endl;
+        i = i + 1;
+    } while (i <= 5);
+
+    return 0;
+}
+
+7.  #include <iostream>
+using namespace std;
+
+int main() {
+    int age = 22;
+    int marks = 85;
+
+    if (age >= 18 && marks >= 80) {
+        cout << "Eligible." << endl;
+    } else {
+        cout << "Not eligible." << endl;
+    }
+
+    return 0;
+}
+
+8. #include <iostream>
+using namespace std;
+
+int add(int a, int b) {
+    return a + b;
+}
+
+int main() {
+    int result = add(10, 20);
+
+    cout << "Sum = " << result << endl;
+
+    return 0;
+}
+
+9. #include <iostream>
+using namespace std;
+
+int main() {
+    int marks = 85;
+
+    if (marks >= 80) {
+        if (marks >= 90) {
+            cout << "Excellent" << endl;
+        } else {
+            cout << "Very Good" << endl;
+        }
+    } else {
+        cout << "Needs Improvement" << endl;
+    }
+
+    return 0;
+}
+
+10. #include <iostream>
+using namespace std;
+
+int main() {
+    int numbers[5] = {10, 20, 30, 40, 50};
+    int sum = 0;
+
+    for (int i = 0; i < 5; i++) {
+        sum = sum + numbers[i];
+    }
+
+    cout << "Array sum = " << sum << endl;
+
+    return 0;
+}
+
+11. #include <iostream>
+using namespace std;
+
+int main() {
+    float price = 12.5;
+    double total = 25.75;
+
+    cout << price << endl;
+    cout << total << endl;
+
+    return 0;
+}
+
+12. #include <iostream>
+using namespace std;
+
+int main() {
+    int number = 10;
+    float price = 12.5;
+
+    number = price;
+
+    cout << number << endl;
+
+    return 0;
+}
+
+13. #include <iostream>
+using namespace std;
+
+int main() {
+    int age = 22;
+    int marks = 85;
+
+    if (age >= 18 && marks >= 80) {
+        cout << "Eligible" << endl;
+    } else {
+        cout << "Not eligible" << endl;
+    }
+
+    if (age < 18 || marks < 50) {
+        cout << "Condition true" << endl;
+    } else {
+        cout << "Condition false" << endl;
+    }
+
+    return 0;
+}
+
+14. #include <iostream>
+using namespace std;
+
+int main() {
+    int marks = 85;
+
+    if (marks >= 80) {
+        if (marks >= 90) {
+            cout << "Excellent" << endl;
+        } else {
+            cout << "Very Good" << endl;
+        }
+    } else {
+        cout << "Keep Practicing" << endl;
+    }
+
+    return 0;
+}
+
+15. #include <iostream>
+using namespace std;
+
+int main() {
+    for (int i = 1; i <= 3; i++) {
+        for (int j = 1; j <= 2; j++) {
+            cout << i << " " << j << endl;
+        }
+    }
+
+    return 0;
+}
+
+16. #include <iostream>
+using namespace std;
+
+int main() {
+    for (int i = 1; i <= 5; i++) {
+        if (i == 3) {
+            break;
+        }
+
+        cout << i << endl;
+    }
+
+    return 0;
+}
+
+17. #include <iostream>
+using namespace std;
+
+int main() {
+    for (int i = 1; i <= 5; i++) {
+        if (i == 3) {
+            continue;
+        }
+
+        cout << i << endl;
+    }
+
+    return 0;
+}
+
+18.  #include <iostream>
+using namespace std;
+
+float multiply(float a, float b) {
+    return a * b;
+}
+
+int main() {
+    float result = multiply(2.5, 4.0);
+
+    cout << "Result = " << result << endl;
+
+    return 0;
+}
+
+19. #include <iostream>
+using namespace std;
+
+float divide(float a, float b) {
+    return a / b;
+}
+
+int main() {
+    float result = divide(7.5, 2.0);
+
+    cout << "Result = " << result << endl;
+
+    return 0;
+}
+
+20. #include <iostream>
+using namespace std;
+
+int add(int a, int b) {
+    return a + b;
+}
+
+int main() {
+    int result1 = add(10, 20);
+    int result2 = add(5, 15);
+
+    cout << result1 << endl;
+    cout << result2 << endl;
+    cout << result1 + result2 << endl;
+
+    return 0;
+}
+
+21. #include <iostream>
+using namespace std;
+
+int checkAge(int age) {
+    if (age >= 18) {
+        return 1;
+    } else {
+        return 0;
+    }
+}
+
+int main() {
+    int result = checkAge(20);
+
+    if (result == 1) {
+        cout << "Adult" << endl;
+    } else {
+        cout << "Minor" << endl;
+    }
+
+    return 0;
+}
+
+22. #include <iostream>
+using namespace std;
+
+int main() {
+    int age = 22;
+    int marks = 85;
+
+    if (age >= 18) {
+        if (marks >= 80) {
+            cout << "Eligible for admission" << endl;
+        } else {
+            cout << "Marks too low" << endl;
+        }
+    } else {
+        cout << "Age requirement not met" << endl;
+    }
+
+    return 0;
+}
+
+23. #include <iostream>
+using namespace std;
+
+int main() {
+    int age = 22;
+    int marks = 85;
+
+    if (age >= 18 && marks >= 80) {
+        cout << "Eligible" << endl;
+    } else {
+        cout << "Not eligible" << endl;
+    }
+
+    if (age < 18 || marks < 50) {
+        cout << "Condition true" << endl;
+    } else {
+        cout << "Condition false" << endl;
+    }
+
+    return 0;
+}
+
+24. #include <iostream>
+using namespace std;
+
+int main() {
+    int a = 10;
+    int b = 5;
+    int c = 2;
+
+    int result1 = a + b * c;
+    int result2 = a - b / c;
+
+    cout << result1 << endl;
+    cout << result2 << endl;
+
+    return 0;
+}
+
+25. #include <iostream>
+using namespace std;
+
+int main() {
+    int a = 20;
+    int b = 20;
+
+    if (a == b) {
+        cout << "Equal" << endl;
+    }
+
+    if (a > 10) {
+        cout << "Greater than 10" << endl;
+    }
+
+    if (a >= 20) {
+        cout << "Greater than or equal" << endl;
+    }
+
+    return 0;
+}
+
+26. #include <iostream>
+using namespace std;
+
+int main() {
+    int number = 5;
+
+    number++;
+    cout << number << endl;
+
+    number--;
+    cout << number << endl;
+
+    return 0;
+}
+
+27. #include <iostream>
+using namespace std;
+
+int sumNumbers(int n) {
+    int sum = 0;
+
+    for (int i = 1; i <= n; i++) {
+        sum = sum + i;
+    }
+
+    return sum;
+}
+
+int main() {
+    cout << sumNumbers(5) << endl;
+    cout << sumNumbers(3) << endl;
+
+    return 0;
+}
+
+28. #include <iostream>
+using namespace std;
+
+float calculate(float price, int quantity) {
+    return price * quantity;
+}
+
+int main() {
+    float total = calculate(12.5, 4);
+
+    cout << "Total = " << total << endl;
+
+    return 0;
+}

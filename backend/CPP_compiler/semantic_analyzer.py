@@ -172,22 +172,16 @@ class SemanticAnalyzer:
         if expected == actual:
             return
 
-        # Allow safe numeric widening
+        # Allow numeric type conversions
         numeric = {"int", "float", "double"}
-        allowed = {
-            "int": {"int"},
-            "float": {"int", "float"},
-            "double": {"int", "float", "double"}
-        }
 
-        if expected in numeric and actual in allowed[expected]:
+        if expected in numeric and actual in numeric:
             return
 
         raise SemanticError(
             f"Type mismatch in {context}: "
             f"expected '{expected}', but got '{actual}'."
         )
-
     def analyze_function_call(self, expression):
         name = expression["name"]
 

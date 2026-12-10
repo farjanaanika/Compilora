@@ -124,6 +124,43 @@ class Parser:
         return token
 
     # --------------------------------
+    # ARRAY HELPERS
+    # --------------------------------
+
+    def parse_array_dimensions(self):
+
+        dimensions = 0
+
+        while self.match("["):
+            self.expect("]")
+            dimensions += 1
+
+        return dimensions
+
+    def parse_array_initializer(self):
+
+        self.expect("{")
+
+        elements = []
+
+        if self.value() != "}":
+
+            while True:
+                elements.append(
+                    self.parse_expression()
+                )
+
+                if not self.match(","):
+                    break
+
+        self.expect("}")
+
+        return ASTNode(
+            "ArrayInitializer",
+            children=elements
+        )
+
+    # --------------------------------
     # PROGRAM
     # --------------------------------
 
@@ -138,7 +175,10 @@ class Parser:
             not class_token
             or class_token.type != "IDENTIFIER"
         ):
-            self.syntax_error("Expected Java class name.", class_token)
+            self.syntax_error(
+                "Expected Java class name.",
+                class_token
+            )
 
         class_name = class_token.value
 
@@ -174,7 +214,9 @@ class Parser:
         return_type = self.advance()
 
         if not return_type:
-            self.syntax_error("Expected method return type.")
+            self.syntax_error(
+                "Expected method return type."
+            )
 
         if return_type.value not in self.DATA_TYPES:
             self.syntax_error(
@@ -188,7 +230,10 @@ class Parser:
             not name_token
             or name_token.type != "IDENTIFIER"
         ):
-            self.syntax_error("Expected method name.", name_token)
+            self.syntax_error(
+                "Expected method name.",
+                name_token
+            )
 
         name = name_token.value
 
@@ -211,9 +256,7 @@ class Parser:
 
             data_type = type_token.value
 
-            while self.match("["):
-                self.expect("]")
-                data_type += "[]"
+            data_type += "[]" * self.parse_array_dimensions()
 
             param_token = self.advance()
 
@@ -225,6 +268,8 @@ class Parser:
                     "Expected parameter name.",
                     param_token
                 )
+
+            data_type += "[]" * self.parse_array_dimensions()
 
             parameters.append(
                 ASTNode(
@@ -448,6 +493,8 @@ class Parser:
 
             data_type = self.advance().value
 
+            data_type += "[]" * self.parse_array_dimensions()
+
             name_token = self.advance()
 
             if (
@@ -459,12 +506,16 @@ class Parser:
                     name_token
                 )
 
+            data_type += "[]" * self.parse_array_dimensions()
+
             children = [
                 ASTNode("Identifier", name_token.value)
             ]
 
             if self.match("="):
-                children.append(self.parse_expression())
+                children.append(
+                    self.parse_expression()
+                )
 
             self.expect(";")
 
@@ -491,6 +542,8 @@ class Parser:
 
         data_type = self.advance().value
 
+        data_type += "[]" * self.parse_array_dimensions()
+
         name_token = self.advance()
 
         if (
@@ -502,12 +555,20 @@ class Parser:
                 name_token
             )
 
+        data_type += "[]" * self.parse_array_dimensions()
+
         children = [
             ASTNode("Identifier", name_token.value)
         ]
 
         if self.match("="):
-            children.append(self.parse_expression())
+
+            if self.value() == "{":
+                initializer = self.parse_array_initializer()
+            else:
+                initializer = self.parse_expression()
+
+            children.append(initializer)
 
         self.expect(";")
 
@@ -662,7 +723,24 @@ class Parser:
                     children=arguments
                 )
 
-            return ASTNode("Identifier", name)
+            expression = ASTNode("Identifier", name)
+
+            # Array indexing: numbers[i]
+            while self.match("["):
+
+                index = self.parse_expression()
+
+                self.expect("]")
+
+                expression = ASTNode(
+                    "ArrayAccess",
+                    children=[
+                        expression,
+                        index
+                    ]
+                )
+
+            return expression
 
         self.syntax_error(
             f"Invalid expression near '{token.value}'.",

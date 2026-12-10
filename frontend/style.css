@@ -139,3 +139,19 @@ button:disabled {
         grid-template-columns: 1fr;
     }
 }
+
+@keyframes terminalBlink {
+    to {
+        visibility: hidden;
+    }
+}
+.terminal-cursor {
+    display: inline;
+    animation: terminalBlink 1s steps(2, start) infinite;
+}
+
+@keyframes terminalBlink {
+    to {
+        visibility: hidden;
+    }
+}

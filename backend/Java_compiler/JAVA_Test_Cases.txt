@@ -1,0 +1,212 @@
+1. public class Main {
+    public static void main(String[] args) {
+
+        int a = 10;
+        int b = 20;
+        int total = a + b;
+
+        System.out.println("Total = " + total);
+    }
+}
+
+2. public class Main {
+    public static void main(String[] args) {
+
+        int age = 22;
+        float price = 12.5f;
+        double total = 25.75;
+        String name = "Anika";
+
+        System.out.println("Name = " + name);
+        System.out.println("Age = " + age);
+        System.out.println("Price = " + price);
+        System.out.println("Total = " + total);
+    }
+}
+
+3. public class Main {
+    public static void main(String[] args) {
+
+        int age = 22;
+
+        if (age >= 18) {
+            System.out.println("You are an adult.");
+        } else {
+            System.out.println("You are a minor.");
+        }
+    }
+}
+
+4. public class Main {
+    public static void main(String[] args) {
+
+        int sum = 0;
+
+        for (int i = 1; i <= 5; i++) {
+            sum = sum + i;
+        }
+
+        System.out.println("Sum = " + sum);
+    }
+}
+
+5. public class Main {
+    public static void main(String[] args) {
+
+        int i = 1;
+        int sum = 0;
+
+        while (i <= 5) {
+            sum = sum + i;
+            i++;
+        }
+
+        System.out.println("Sum = " + sum);
+    }
+}
+
+6. public class Main {
+    public static void main(String[] args) {
+
+        int i = 1;
+
+        do {
+            System.out.println(i);
+            i++;
+        } while (i <= 5);
+    }
+}
+
+7. public class Main {
+    public static void main(String[] args) {
+
+        int age = 22;
+        int marks = 85;
+
+        if (age >= 18 && marks >= 80) {
+            System.out.println("Eligible");
+        } else {
+            System.out.println("Not eligible");
+        }
+
+        if (age < 18 || marks < 50) {
+            System.out.println("Condition true");
+        } else {
+            System.out.println("Condition false");
+        }
+    }
+}
+
+8. public class Main {
+    public static void main(String[] args) {
+
+        int numbers[] = {10, 20, 30, 40, 50};
+        int sum = 0;
+
+        for (int i = 0; i < 5; i++) {
+            sum = sum + numbers[i];
+        }
+
+        System.out.println("Array sum = " + sum);
+    }
+}
+
+9. public class Main {
+    public static void main(String[] args) {
+
+        int[] numbers = {10, 20, 30};
+
+        numbers[1] = 50;
+
+        for (int i = 0; i < 3; i++) {
+            System.out.println(numbers[i]);
+        }
+    }
+}
+
+10. public class Main {
+    public static void main(String[] args) {
+
+        int[] numbers = {5, 10, 15, 20};
+
+        int sum = 0;
+
+        for (int i = 0; i < numbers.length; i++) {
+            sum = sum + numbers[i];
+        }
+
+        System.out.println("Sum = " + sum);
+    }
+}
+
+11. public class Main {
+
+     int calculate(int a, int b) {
+        return a + b;
+    }
+
+    public static void main(String[] args) {
+        int result = calculate(20, 30);
+
+        System.out.println("Result = " + result);
+    }
+}
+
+12. public class Main {
+
+    public static int calculate(int a, int b) {
+        return a + b;
+    }
+
+    public static void main(String[] args) {
+
+        // 1. Variables and data types
+        String name = "Anika";
+        int age = 22;
+        double price = 12.5;
+
+        // 2. Arithmetic operations
+        int total = calculate(20, 30);
+
+        // 3. Array initialization and modification
+        int[] numbers = {10, 20, 30, 40, 50};
+        numbers[1] = 25;
+
+        // 4. For loop and array traversal
+        int sum = 0;
+
+        for (int i = 0; i < numbers.length; i++) {
+            sum = sum + numbers[i];
+        }
+
+        // 5. If-else and logical operators
+        if (age >= 18 && total >= 50) {
+            System.out.println("Eligible");
+        } else {
+            System.out.println("Not eligible");
+        }
+
+        // 6. While loop
+        int count = 1;
+
+        while (count <= 3) {
+            System.out.println(count);
+            count++;
+        }
+
+        // 7. Do-while loop
+        int x = 1;
+
+        do {
+            System.out.println("DoWhile = " + x);
+            x++;
+        } while (x <= 2);
+
+        // 8. String concatenation and output
+        System.out.println("Name = " + name);
+        System.out.println("Age = " + age);
+        System.out.println("Price = " + price);
+        System.out.println("Function result = " + total);
+        System.out.println("Array sum = " + sum);
+    }
+}

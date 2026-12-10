@@ -1,4 +1,4 @@
-
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
@@ -129,68 +129,44 @@ class CompilerHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
 
     
-    def launch_program(self, language, code):
-        workdir = tempfile.TemporaryDirectory(
-            prefix="compilora_"
-        )
 
+    def launch_program(self, language, code):
+        workdir = tempfile.TemporaryDirectory(prefix="compilora_")
         directory = Path(workdir.name)
 
         try:
+
             if language == "c":
                 source = directory / "main.c"
                 executable = directory / "main.exe"
 
-                source.write_text(code, encoding="utf-8")
-
-                buffering_code = """
-                #include <stdio.h>
-                __attribute__((constructor))
-                void setup_buffering() {
-                    setvbuf(stdout, NULL, _IONBF, 0);
-                }
-                """
-
-                support_file = directory / "buffering.c"
-                support_file.write_text(
-                    buffering_code,
-                    encoding="utf-8"
+                # Disable stdout buffering so prompts
+                # appear before the user enters input.
+                code = re.sub(
+                    r"(\bmain\s*\([^)]*\)\s*\{)",
+                    r"\1\n    setvbuf(stdout, NULL, _IONBF, 0);",
+                    code,
+                    count=1
                 )
+
+                source.write_text(code, encoding="utf-8")
 
                 compile_cmd = [
                     "gcc",
                     str(source),
-                    str(support_file),
                     "-o",
                     str(executable)
                 ]
 
                 run_cmd = [str(executable)]
+
+
             elif language == "cpp":
                 source = directory / "main.cpp"
                 generated_source = directory / "generated.cpp"
                 executable = directory / "main.exe"
 
-                source.write_text(
-                    code,
-                    encoding="utf-8"
-                )
-
-                syntax_check = subprocess.run(
-                    [
-                        "g++",
-                        "-fsyntax-only",
-                        str(source)
-                    ],
-                    cwd=directory,
-                    capture_output=True,
-                    text=True,
-                    timeout=TIMEOUT_SECONDS
-                )
-
-                if syntax_check.returncode != 0:
-                    workdir.cleanup()
-                    return None, syntax_check.stderr or syntax_check.stdout
+                source.write_text(code, encoding="utf-8")
 
                 compiler_result = run_cpp_compiler_phases(code)
 
@@ -203,6 +179,7 @@ class CompilerHandler(SimpleHTTPRequestHandler):
 
                 compile_cmd = [
                     "g++",
+                    "-std=c++11",
                     str(generated_source),
                     "-o",
                     str(executable)
@@ -210,27 +187,31 @@ class CompilerHandler(SimpleHTTPRequestHandler):
 
                 run_cmd = [str(executable)]
 
+            elif language == "java":
+                generated_source = directory / "GeneratedProgram.java"
+
+                run_java_compiler_phases(
+                    code,
+                    generated_source
+                )
+
+                compile_cmd = [
+                    "javac",
+                    str(generated_source)
+                ]
+
+                run_cmd = [
+                    "java",
+                    "-cp",
+                    str(directory),
+                    "GeneratedProgram"
+                ]
+
             else:
-               generated_source = directory / "GeneratedProgram.java"
+                workdir.cleanup()
+                return None, "Unsupported programming language."
 
-               run_java_compiler_phases(
-                code,
-                generated_source
-            )
-
-               compile_cmd = [
-                "javac",
-                str(generated_source)
-            ]
-
-               run_cmd = [
-                "java",
-                "-cp",
-                str(directory),
-                "GeneratedProgram"
-            ]
-
-               compiled = subprocess.run(
+            compiled = subprocess.run(
                 compile_cmd,
                 cwd=directory,
                 capture_output=True,
@@ -268,6 +249,7 @@ class CompilerHandler(SimpleHTTPRequestHandler):
         except Exception:
             workdir.cleanup()
             raise
+
 
     def send_json(self, status, data):
         body = json.dumps(data).encode("utf-8")

@@ -268,40 +268,80 @@ class Parser:
         self.expect(";")
         return ASTNode("Return", children=children)
 
-    def parse_expression(self, minimum_precedence=1):
-        precedence = {
-            "=": 1, "+=": 1, "-=": 1,
-            "*=": 1, "/=": 1, "%=": 1,
-            "||": 2, "&&": 3,
-            "==": 4, "!=": 4,
-            "<": 5, ">": 5, "<=": 5, ">=": 5,
-            "+": 6, "-": 6,
-            "*": 7, "/": 7, "%": 7,
-        }
 
-        left = self.parse_unary()
+    def parse_expression(self):
+        left = self.current()
 
-        while self.current() is not None:
-            operator = self.current().value
-            if operator not in precedence:
-                break
+        if not left:
+            raise ParserError("Expected expression")
 
-            current_precedence = precedence[operator]
-            if current_precedence < minimum_precedence:
-                break
+        if left.type in ("NUMBER", "STRING", "CHARACTER"):
+            left_value = self.advance().value
 
+        elif left.type == "IDENTIFIER":
+            name = self.advance().value
+
+            if self.match("("):
+                arguments = []
+
+                if self.value() != ")":
+                    arguments.append(self.parse_expression())
+
+                    while self.match(","):
+                        arguments.append(self.parse_expression())
+
+                self.expect(")")
+
+                left_value = {
+                    "type": "FunctionCall",
+                    "name": name,
+                    "arguments": arguments
+                }
+
+            elif self.match("["):
+                index = self.parse_expression()
+                self.expect("]")
+
+                left_value = {
+                    "type": "ArrayAccess",
+                    "name": name,
+                    "index": index
+                }
+
+            else:
+                left_value = name
+
+        elif left.value == "endl":
             self.advance()
-            next_precedence = (
-                current_precedence
-                if current_precedence == 1
-                else current_precedence + 1
-            )
-            right = self.parse_expression(next_precedence)
-            left = ASTNode(
-                "BinaryOperation", operator, [left, right]
+            return {"type": "Endl"}
+
+        else:
+            token = self.current()
+
+            raise ParserError(
+                f"Syntax Error: Invalid expression "
+                f"near '{token.value}' "
+                f"at Line {token.line}, Column {token.column}"
             )
 
-        return left
+        operators = (
+            "||", "&&",
+            "==", "!=", "<=", ">=", "<", ">",
+            "+", "-", "*", "/", "%"
+        )
+
+        if self.value() in operators:
+            operator = self.advance().value
+            right = self.parse_expression()
+
+            return {
+                "type": "BinaryExpression",
+                "left": left_value,
+                "operator": operator,
+                "right": right
+            }
+
+        return left_value
 
     def parse_unary(self):
         if self.check("+") or self.check("-") or self.check("!"):

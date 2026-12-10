@@ -1,9 +1,28 @@
 
+import re
+
+
 class CodeGeneratorError(Exception):
     pass
 
 
 class CodeGenerator:
+
+    def format_expression(self, expression):
+        """
+        Convert intermediate function calls into valid C++ calls.
+        Example: CALL sumNumbers (5) -> sumNumbers(5)
+        """
+
+        expression = re.sub(
+            r"\bCALL\s+([A-Za-z_]\w*)\s*\(",
+            r"\1(",
+            expression
+        )
+
+        expression = expression.replace(" (", "(")
+
+        return expression
 
     def generate(self, instructions):
         output = [
@@ -109,10 +128,7 @@ class CodeGenerator:
                 return_type = parts[1]
                 function_name = parts[2]
 
-                parameters = functions[function_name][
-                    "parameters"
-                ]
-
+                parameters = functions[function_name]["parameters"]
                 parameter_text = ", ".join(parameters)
 
                 output.append("")
@@ -137,7 +153,6 @@ class CodeGenerator:
 
                 output.append("}")
                 function_open = False
-
 
             elif instruction.startswith("DECLARE_ARRAY "):
 
@@ -164,7 +179,6 @@ class CodeGenerator:
                         + f"{variable_type} {variable_name}[{array_size}];"
                     )
 
-
             elif instruction.startswith("ARRAY_STORE "):
 
                 array_instruction = instruction[len("ARRAY_STORE "):]
@@ -175,6 +189,8 @@ class CodeGenerator:
                     )
 
                 left, value = array_instruction.split(" = ", 1)
+
+                value = self.format_expression(value)
 
                 output.append(
                     "    " * indent
@@ -210,16 +226,10 @@ class CodeGenerator:
                         + f"{variable_type} {variable_name};"
                     )
 
-                # Handle initialization and function calls.
                 if len(parts) == 2:
 
-                    initial_value = parts[1].strip()
-
-                    if initial_value.startswith("CALL "):
-                        initial_value = initial_value[5:]
-
-                    initial_value = initial_value.replace(
-                        " (", "("
+                    initial_value = self.format_expression(
+                        parts[1].strip()
                     )
 
                     output.append(
@@ -236,6 +246,8 @@ class CodeGenerator:
                         "    " * indent + "cout << endl;"
                     )
                 else:
+                    value = self.format_expression(value)
+
                     output.append(
                         "    " * indent
                         + f"cout << {value};"
@@ -253,11 +265,7 @@ class CodeGenerator:
             elif instruction.startswith("RETURN "):
 
                 value = instruction[7:]
-
-                if value.startswith("CALL "):
-                    value = value[5:]
-
-                value = value.replace(" (", "(")
+                value = self.format_expression(value)
 
                 output.append(
                     "    " * indent
@@ -269,6 +277,8 @@ class CodeGenerator:
                 condition, target = instruction[9:].rsplit(
                     " GOTO ", 1
                 )
+
+                condition = self.format_expression(condition)
 
                 output.append(
                     "    " * indent
@@ -294,8 +304,7 @@ class CodeGenerator:
 
             elif instruction.startswith("CALL "):
 
-                call = instruction[5:]
-                call = call.replace(" (", "(")
+                call = self.format_expression(instruction[5:])
 
                 output.append(
                     "    " * indent + call + ";"
@@ -305,6 +314,8 @@ class CodeGenerator:
                 len(instruction.split()) >= 3
                 and instruction.split()[1] == "="
             ):
+
+                instruction = self.format_expression(instruction)
 
                 output.append(
                     "    " * indent + instruction + ";"
